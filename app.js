@@ -100,14 +100,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("inp-dias")?.addEventListener("input", function () {
     const n = this.value.replace(/[^0-9]/g, "");
-    if (n) { this.value = Math.min(365, Math.max(1, parseInt(n, 10))); actualizarUrgencia5Niveles(); guardarBorradorAutomatico(); }
+    if (n) { this.value = Math.min(365, Math.max(1, parseInt(n, 10))); actualizarUrgenciaNiveles(); guardarBorradorAutomatico(); }
   });
 
   poblarParroquiasFiltroMapa("TODOS");
   $("grilla-24-opciones").innerHTML = GUIAS_24.map((g, i) => `<button type="button" class="btn-op-24" onclick="ejecutarOpcion24(${i})">${i + 1}. ${g[0]}</button>`).join("");
   inicializarMapaCaracas();
   $("formulario-pulso")?.addEventListener("submit", manejarEnvioFormulario);
-  actualizarUrgencia5Niveles();
+  actualizarUrgenciaNiveles();
   renderizarTodo();
 });
 
@@ -327,7 +327,7 @@ function recuperarBorradorManual() {
     $("txt-descripcion").value = b.descripcion || "";
     if (b.pinCoords?.latNum) { pinCoords = b.pinCoords; actualizarTextoPin(); posicionarPinMapa(pinCoords.latNum, pinCoords.lngNum, "BORRADOR"); }
     fotosAdjuntas2 = Array.isArray(b.fotos) ? b.fotos.slice(0, 2) : [];
-    renderizarVistaPrevia2Fotos(); actualizarUrgencia5Niveles();
+    renderizarVistaPrevia2Fotos(); actualizarUrgenciaNiveles();
     mostrarAviso("Borrador recuperado correctamente.", "ok");
   } catch { mostrarAviso("No se pudo recuperar el borrador.", "err"); }
 }
@@ -338,10 +338,10 @@ const borrarBorradorStorage = () => { try { localStorage.removeItem(KEYS.BORRADO
 function ajustarDiasPaso(d) {
   const inp = $("inp-dias");
   inp.value = Math.min(365, Math.max(1, (parseInt(inp.value, 10) || 1) + d));
-  actualizarUrgencia5Niveles(); guardarBorradorAutomatico();
+  actualizarUrgenciaNiveles(); guardarBorradorAutomatico();
 }
 
-function calcularUrgencia5Niveles(diasIn, serv) {
+function calcularUrgenciaNiveles(diasIn, serv) {
   const dias = Math.min(365, Math.max(1, parseInt(diasIn, 10) || 1));
   let nivel = dias <= 2 ? 1 : dias <= 7 ? 2 : dias <= 15 ? 3 : dias <= 30 ? 4 : 5;
   if (serv === "Gas doméstico" && dias >= 3 && nivel < 4) nivel = 4;
@@ -356,8 +356,8 @@ function calcularUrgencia5Niveles(diasIn, serv) {
   return { nivel, emoji: info[0], etiqueta: info[1], descripcion: info[2] };
 }
 
-function actualizarUrgencia5Niveles() {
-  const u = calcularUrgencia5Niveles($("inp-dias").value, $("sel-servicio").value);
+function actualizarUrgenciaNiveles() {
+  const u = calcularUrgenciaNiveles($("inp-dias").value, $("sel-servicio").value);
   const em = $("emoji-urgencia"), b = $("badge-urgencia");
   em.textContent = u.emoji;
   em.className = `emoji-urgencia anim-urg-${u.nivel}`;
@@ -429,7 +429,7 @@ function renderizarVistaPrevia2Fotos() {
 function limpiarTodoElFormulario() {
   $("formulario-pulso").reset(); $("inp-dias").value = 1;
   onMunicipioFormularioChange(false); fotosAdjuntas2 = []; renderizarVistaPrevia2Fotos();
-  actualizarUrgencia5Niveles(); borrarBorradorStorage();
+  actualizarUrgenciaNiveles(); borrarBorradorStorage();
 }
 
 function cancelarEdicion() {
@@ -447,7 +447,8 @@ function cargarReporteParaEdicion(cod) {
   $("sel-parroquia").value = r.parroquia; $("sel-servicio").value = r.servicio; $("inp-dias").value = r.dias;
   $("inp-esquina").value = r.esquina; $("txt-descripcion").value = r.descripcion;
   pinCoords = { lat: r.lat, lng: r.lng, latNum: r.latNum, lngNum: r.lngNum }; actualizarTextoPin();
-  fotosAdjuntas2 = (r.fotos || []).slice(0, 2); renderizarVistaPrevia2Fotos(); actualizarUrgencia5Niveles();
+  fotosAdjuntas2 = (r.fotos || []).slice(0, 2); renderizarVistaPrevia2Fotos(); actualizarUrgencia
+  Niveles();
   $("btn-guardar-reporte").textContent = `💾 Guardar (${r.codigo})`;
   $("btn-cancelar-edicion").classList.remove("oculto");
 }
@@ -482,7 +483,7 @@ function manejarEnvioFormulario(ev) {
       throw new Error("Completa todos los campos obligatorios correctamente.");
     }
 
-    const urg = calcularUrgencia5Niveles(dias, servicio);
+    const urg = calcularUrgenciaNiveles(dias, servicio);
     const f = new Date();
     const fecha = `${f.toLocaleDateString("es-VE")} ${f.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })}`;
     let rep;
