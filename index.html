@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulso Urbano — Instituto Sitio Uno</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="estilos.css" />
+</head>
+<body>
+
+  <header class="encabezado-principal">
+    <div class="contenedor-ancho">
+      <div class="fila-superior">
+        <div class="marca-grupo">
+          <div class="marca-icono">
+            <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+              <circle class="anillo-radar" cx="26" cy="9" r="3" stroke="#38bdf8" stroke-width="1.8" fill="none" />
+              <path class="trazo-pulso" d="M3 19H9.5L13.5 8L19.5 28L23.5 15L26.5 19H33" stroke="#2dd4bf" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="26" cy="9" r="3" fill="#38bdf8" />
+            </svg>
+          </div>
+          <div>
+            <h1>Pulso Urbano</h1>
+            <p>Monitoreo comunitario en los 5 municipios de Caracas</p>
+          </div>
+        </div>
+        <div class="controles-header">
+          <button type="button" class="btn-header" onclick="alternarAsistenteFlotante()">💬 Asistente</button>
+          <button type="button" class="btn-header" onclick="alternarTemaClaroOscuro()"><span id="icono-tema">🌙</span> <span id="texto-tema">Modo Oscuro</span></button>
+        </div>
+      </div>
+
+      <nav class="barra-pestanas">
+        <button type="button" id="pestana-btn-reportar" class="btn-pestana activa" onclick="cambiarVistaPrincipal('vista-reportar')">✍️ Realizar Reporte</button>
+        <button type="button" id="pestana-btn-generales" class="btn-pestana" onclick="cambiarVistaPrincipal('vista-generales')">📋 Reportes Generales <span id="contador-nav-generales" class="contador-pill">0</span></button>
+        <button type="button" id="pestana-btn-mapa" class="btn-pestana" onclick="cambiarVistaPrincipal('vista-mapa')">🗺️ Mapa de Caracas</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cuerpo-principal contenedor-ancho">
+    <div id="banner-aviso" class="aviso-barra" role="status">
+      <span id="texto-aviso"></span>
+      <button type="button" class="btn-cerrar-icono" onclick="ocultarAviso()">×</button>
+    </div>
+
+    <section class="grid-metricas">
+      <div class="tarjeta tarjeta-metrica"><div class="metrica-titulo">Reportes Actuales</div><div id="m-total" class="metrica-valor">0</div><div id="m-total-nota" class="metrica-nota">(Resueltos) 😊 0 · (No resueltos) 😟 0</div></div>
+      <div class="tarjeta tarjeta-metrica"><div class="metrica-titulo">Urgencia más grave</div><div id="m-urgencia" class="metrica-valor">Sin reportes</div><div id="m-urgencia-nota" class="metrica-nota">Escala de 5 niveles</div></div>
+      <div class="tarjeta tarjeta-metrica"><div class="metrica-titulo">Municipio afectado</div><div id="m-municipio" class="metrica-valor">Ninguno aún</div><div id="m-municipio-nota" class="metrica-nota">5 municipios de Caracas</div></div>
+      <div class="tarjeta tarjeta-metrica"><div class="metrica-titulo">Servicio afectado</div><div id="m-servicio" class="metrica-valor">Ninguno aún</div><div id="m-servicio-nota" class="metrica-nota">Agua · Aseo · Gas · Luz</div></div>
+    </section>
+
+    <!-- VISTA 1: REALIZAR REPORTE -->
+    <section id="vista-reportar" class="vista-seccion activa">
+      <div class="layout-reportar">
+        <div class="tarjeta panel-pad">
+          <div class="cabecera-panel">
+            <h2>Realizar Reporte</h2>
+            <p>Sin cédula ni teléfono. Elige servicio, municipio, parroquia y días afectados (1 a 365).</p>
+          </div>
+          <form id="formulario-pulso" novalidate>
+            <div class="grid-campos">
+              <div class="campo campo-full">
+                <label for="inp-vecino">Nombre del vecino o vocero <span class="req">*</span></label>
+                <input type="text" id="inp-vecino" class="entrada-control" placeholder="Ej. Comité Vecinal El Rosal o María Pérez" maxlength="75" oninput="guardarBorradorAutomatico()" required />
+              </div>
+              <div class="campo">
+                <label for="sel-municipio">Municipio <span class="req">*</span></label>
+                <select id="sel-municipio" class="entrada-control" onchange="onMunicipioFormularioChange()" required>
+                  <option value="">-- Seleccione municipio --</option>
+                  <option value="Libertador">Libertador</option>
+                  <option value="Chacao">Chacao</option>
+                  <option value="Baruta">Baruta</option>
+                  <option value="Sucre">Sucre</option>
+                  <option value="El Hatillo">El Hatillo</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label for="sel-parroquia">Parroquia <span class="req">*</span></label>
+                <select id="sel-parroquia" class="entrada-control" onchange="onParroquiaFormularioChange()" disabled required>
+                  <option value="">-- Primero elija municipio --</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label for="sel-servicio">Tipo de Problema <span class="req">*</span></label>
+                <select id="sel-servicio" class="entrada-control" onchange="actualizarUrgencia5Niveles(); guardarBorradorAutomatico();" required>
+                  <option value="">-- Seleccione problema --</option>
+                  <option value="Agua potable">Agua potable</option>
+                  <option value="Aseo urbano">Aseo urbano</option>
+                  <option value="Gas doméstico">Gas doméstico</option>
+                  <option value="Electricidad/Luz">Electricidad/Luz</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label for="inp-dias">Días Afectados (1 a 365) <span class="req">*</span></label>
+                <div class="stepper-dias">
+                  <button type="button" class="btn-paso" onclick="ajustarDiasPaso(-1)">−</button>
+                  <input type="number" id="inp-dias" class="entrada-control" min="1" max="365" value="1" required />
+                  <button type="button" class="btn-paso" onclick="ajustarDiasPaso(1)">+</button>
+                </div>
+              </div>
+              <div class="campo campo-full">
+                <label for="inp-esquina">Esquina / Calle / Referencia <span class="req">*</span></label>
+                <input type="text" id="inp-esquina" class="entrada-control" placeholder="Ej. Av. Francisco de Miranda con 3ra Transversal" maxlength="140" oninput="guardarBorradorAutomatico()" required />
+              </div>
+
+              <div class="campo campo-full">
+                <div class="caja-urgencia-5">
+                  <div class="urgencia-fila-top">
+                    <span class="etiqueta-ctrl">Urgencia (5 Niveles):</span>
+                    <div class="urgencia-badge-grupo">
+                      <span id="emoji-urgencia" class="emoji-urgencia anim-urg-1" aria-hidden="true">🟢</span>
+                      <span id="badge-urgencia" class="badge-urgencia urg-1">Nivel 1 · Baja (1–2 días)</span>
+                    </div>
+                  </div>
+                  <p id="desc-urgencia" class="texto-sub-sm">Afectación de 1 a 2 días. Nivel bajo.</p>
+                  <div class="barra-5-niveles"><div id="seg-u-1" class="segmento-5"></div><div id="seg-u-2" class="segmento-5"></div><div id="seg-u-3" class="segmento-5"></div><div id="seg-u-4" class="segmento-5"></div><div id="seg-u-5" class="segmento-5"></div></div>
+                </div>
+              </div>
+
+              <div class="campo campo-full">
+                <label for="txt-descripcion">Descripción del Reporte <span class="req">*</span></label>
+                <textarea id="txt-descripcion" class="entrada-control" rows="3" placeholder="Explique brevemente qué ocurre (mínimo 10 caracteres)..." maxlength="360" oninput="guardarBorradorAutomatico()" required></textarea>
+              </div>
+              <div class="campo campo-full">
+                <label for="inp-fotos-2">Fotos (Máximo 2 fotos)</label>
+                <input type="file" id="inp-fotos-2" class="entrada-control" accept="image/*" multiple onchange="onSeleccionarHasta2Fotos(this)" />
+                <div id="grid-vista-fotos" class="grid-fotos-2 oculto"></div>
+              </div>
+              <div class="campo campo-full">
+                <div class="fila-acciones-form">
+                  <button type="submit" id="btn-guardar-reporte" class="btn-accion btn-primario">✅ Enviar Reporte (PU-XXXX)</button>
+                  <button type="button" class="btn-accion btn-secundario" onclick="limpiarTodoElFormulario()">🧹 Limpiar</button>
+                  <button type="button" id="btn-cancelar-edicion" class="btn-accion btn-peligro oculto" onclick="cancelarEdicion()">Cancelar</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <aside class="columna-lateral-reportar">
+          <div class="tarjeta panel-pad">
+            <div class="cabecera-panel"><h2>Resguardo y Código</h2><p>Recuperación de borrador y ubicación en Caracas.</p></div>
+            <div class="inspector-pin-box texto-sm">
+              <div><strong>Código corto:</strong> <span class="codigo-pu">PU-XXXX</span></div>
+              <div><strong>Coordenadas:</strong> <span id="coord-pin-texto">10.4806° N, -66.8850° O</span></div>
+              <div class="fila-acciones-form">
+                <button type="button" class="btn-accion btn-primario btn-mini" onclick="recuperarBorradorManual()">📂 Recuperar borrador</button>
+                <button type="button" class="btn-accion btn-secundario btn-mini" onclick="cambiarVistaPrincipal('vista-mapa')">🗺️ Ir al Mapa</button>
+                <button type="button" class="btn-accion btn-secundario btn-mini" onclick="cambiarVistaPrincipal('vista-generales')">📋 Reportes</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tarjeta panel-pad caja-muneco-minimal">
+            <svg width="144" height="144" viewBox="0 0 140 140" fill="none" aria-label="Muñeco minimalista saludando y guiñando el ojo">
+              <circle cx="70" cy="70" r="56" fill="rgba(20, 184, 166, 0.10)" stroke="rgba(20, 184, 166, 0.28)" stroke-width="1.5" />
+              <path d="M46 116C46 99 56 89 70 89C84 89 94 99 94 116" fill="#0f5c5e" stroke="#2dd4bf" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M48 97L35 108" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" />
+              <g class="brazo-saludo"><path d="M92 96L108 75" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" /><circle cx="109" cy="73" r="4.5" fill="#2dd4bf" /></g>
+              <circle cx="70" cy="57" r="23" fill="#0d9488" stroke="#5eead4" stroke-width="2.5" />
+              <circle cx="62" cy="56" r="3.2" fill="#f8fafc" />
+              <circle class="ojo-abierto" cx="78" cy="56" r="3.2" fill="#f8fafc" />
+              <path class="ojo-guino" d="M74.5 56Q78 52.5 81.5 56" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" fill="none" />
+              <path d="M63 65Q70 71 77 65" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            </svg>
+            <span class="etiqueta-muneco">¡Hola! Todo listo en Pulso Urbano</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VISTA 2: REPORTES GENERALES -->
+    <section id="vista-generales" class="vista-seccion">
+      <div class="tarjeta panel-pad">
+        <div class="cabecera-panel">
+          <h2>Reportes Generales</h2>
+          <p>Consulta (Reportes  no Resueltos) 😟 o (Reportes ya Resueltos) 😊, descarga comprobantes en PDF o comparte por WhatsApp.</p>
+        </div>
+
+        <div class="fila-tabs-estado">
+          <button type="button" id="tab-estado-todos" class="chip-estado activo" onclick="seleccionarFiltroEstadoRapido('TODOS')">📋 Todos (<span id="cnt-tab-todos">0</span>)</button>
+          <button type="button" id="tab-estado-activo" class="chip-estado" onclick="seleccionarFiltroEstadoRapido('Activo')">(Reportes  no Resueltos) 😟 (<span id="cnt-tab-activos">0</span>)</button>
+          <button type="button" id="tab-estado-resuelto" class="chip-estado" onclick="seleccionarFiltroEstadoRapido('Resuelto')">(Reportes ya Resueltos) 😊 (<span id="cnt-tab-resueltos">0</span>)</button>
+        </div>
+
+        <div class="grid-filtros-gen">
+          <div class="campo"><label for="filtro-gen-texto">Buscar:</label><input type="text" id="filtro-gen-texto" class="entrada-control" placeholder="PU-XXXX, zona, servicio..." oninput="renderizarTodo()" /></div>
+          <div class="campo"><label for="filtro-gen-muni">Municipio:</label>
+            <select id="filtro-gen-muni" class="entrada-control" onchange="renderizarTodo()">
+              <option value="TODOS">Todos</option><option value="Libertador">Libertador</option><option value="Chacao">Chacao</option><option value="Baruta">Baruta</option><option value="Sucre">Sucre</option><option value="El Hatillo">El Hatillo</option>
+            </select>
+          </div>
+          <div class="campo"><label for="filtro-gen-serv">Problema:</label>
+            <select id="filtro-gen-serv" class="entrada-control" onchange="renderizarTodo()">
+              <option value="TODOS">Todos</option><option value="Agua potable">Agua potable</option><option value="Aseo urbano">Aseo urbano</option><option value="Gas doméstico">Gas doméstico</option><option value="Electricidad/Luz">Electricidad/Luz</option>
+            </select>
+          </div>
+          <div class="campo"><label for="filtro-gen-estado">Estado:</label>
+            <select id="filtro-gen-estado" class="entrada-control" onchange="sincronizarTabsEstadoDesdeSelect()">
+              <option value="TODOS">Todos</option><option value="Activo">(Reportes  no Resueltos) 😟</option><option value="Resuelto">(Reportes ya Resueltos) 😊</option>
+            </select>
+          </div>
+          <div class="tarjeta tarjeta-metrica centro"><div class="metrica-titulo">Visibles</div><div id="cnt-visibles-gen" class="metrica-valor">0</div></div>
+        </div>
+
+        <div id="estado-vacio-gen" class="estado-vacio-box">
+          <h3>Aún no hay reportes en esta vista</h3>
+          <button type="button" class="btn-accion btn-primario" onclick="cambiarVistaPrincipal('vista-reportar')">✍️ Crear Reporte</button>
+        </div>
+
+        <div id="tabla-gen-wrap" class="tabla-contenedor">
+          <table class="tabla-reportes">
+            <thead><tr><th>Código</th><th>Fecha</th><th>Problema / Zona</th><th>Esquina / Vocero</th><th>Días</th><th>Urgencia</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody id="tbody-reportes-generales"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: MAPA EXCLUSIVO DE CARACAS -->
+    <section id="vista-mapa" class="vista-seccion">
+      <div class="tarjeta panel-pad">
+        <div class="cabecera-panel">
+          <h2>Mapa Exclusivo de Caracas — 5 Municipios y 32 Parroquias</h2>
+          <p>Pon, mueve o quita el marcador libremente en cualquier parte del mapa: se resaltará en verde claro la zona y la parroquia más cercana para reportar.</p>
+        </div>
+
+        <div class="controles-mapa-box">
+          <div class="fila-mapa-ctrl">
+            <span class="etiqueta-ctrl">Capas y Marcador:</span>
+            <button type="button" id="btn-guia-parroquias" class="chip-mapa activo" onclick="alternarCapaParroquias()">🏛️ 32 Parroquias</button>
+            <button type="button" class="chip-mapa" onclick="usarUbicacionActual()">📍 Mi ubicación</button>
+            <button type="button" class="chip-mapa" onclick="centrarMapa()">🎯 Toda Caracas</button>
+            <button type="button" class="chip-mapa" onclick="ponerMarcadorManual()">📌 Poner marcador</button>
+            <button type="button" class="chip-mapa" onclick="quitarMarcadorManual()">🗑️ Quitar marcador</button>
+          </div>
+
+          <div class="fila-mapa-ctrl">
+            <span class="etiqueta-ctrl">Filtros:</span>
+            <select id="filtro-mapa-muni" class="select-mapa" onchange="onFiltroMapaMunicipioChange()">
+              <option value="TODOS">Todos los municipios (5)</option>
+              <option value="Libertador">Libertador (22 parroquias)</option>
+              <option value="Chacao">Chacao (1 parroquia)</option>
+              <option value="Baruta">Baruta (3 parroquias)</option>
+              <option value="Sucre">Sucre (5 parroquias)</option>
+              <option value="El Hatillo">El Hatillo (1 parroquia)</option>
+            </select>
+            <select id="filtro-mapa-parr" class="select-mapa" onchange="onFiltroMapaParroquiaChange()"><option value="TODAS">Todas las parroquias (32)</option></select>
+            <select id="filtro-mapa-serv" class="select-mapa" onchange="renderizarTodo()">
+              <option value="TODOS">Todos los servicios</option><option value="Agua potable">Agua potable</option><option value="Aseo urbano">Aseo urbano</option><option value="Gas doméstico">Gas doméstico</option><option value="Electricidad/Luz">Electricidad/Luz</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="lienzo-mapa">
+          <div class="buscador-gmaps-flotante">
+            <input type="text" id="inp-buscar-direccion-ccs" placeholder="Buscar calle, urbanización o parroquia en Caracas..." onkeydown="if(event.key==='Enter')buscarDireccionCaracas()" />
+            <button type="button" onclick="buscarDireccionCaracas()">🔍</button>
+          </div>
+          <div id="mapa-leaflet-caracas" class="mapa-leaflet-box"></div>
+          <div class="hud-mapa-inferior">
+            <span id="hud-pines-info" class="hud-etiqueta">Caracas: 5 Municipios · 32 Parroquias · 0 reportes</span>
+            <span id="hud-coords-cursor" class="hud-etiqueta">10.4806° N, -66.8850° O</span>
+            <span id="hud-marcador-info" class="hud-etiqueta">Marcador: Sin colocar</span>
+          </div>
+        </div>
+
+        <div id="detalle-pin-box" class="inspector-pin-box">
+          <strong>📍 Guía rápida del Mapa de Caracas:</strong>
+          <span class="texto-sub-sm">• <strong>Clic en cualquier punto o 📌 Poner marcador:</strong> Coloca el marcador con área verde clara donde quieras, muévelo arrastrándolo o quítalo con 🗑️; detecta el municipio y la parroquia más cercana para reportar al instante.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL COMPROBANTE PDF -->
+  <div id="modal-comprobante" class="modal-fondo">
+    <div class="modal-caja">
+      <div class="urgencia-fila-top"><h3>Comprobante Oficial del Reporte</h3><button type="button" class="btn-cerrar-icono" onclick="cerrarModalComprobante()">×</button></div>
+      <div id="texto-comprobante" class="comprobante-pre"></div>
+      <div class="fila-acciones-form derecha">
+        <button type="button" class="btn-accion btn-primario btn-mini" onclick="descargarComprobantePdf()">📕 Descargar PDF</button>
+        <a id="btn-wa-modal" href="#" target="_blank" rel="noopener noreferrer" class="btn-accion btn-whatsapp btn-mini">💬 WhatsApp</a>
+        <button type="button" class="btn-accion btn-secundario btn-mini" onclick="cerrarModalComprobante()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASISTENTE VIRTUAL CON ROBOT SALUDANDO Y CHISPAS FLUIDAS -->
+  <aside class="asistente-flotante">
+    <div id="ventana-asistente" class="ventana-asistente">
+      <div class="banner-robot-asistente" aria-hidden="true">
+        <svg class="robot-saludo-svg" width="58" height="58" viewBox="0 0 68 64" fill="none">
+          <line x1="34" y1="7" x2="34" y2="15" stroke="#2dd4bf" stroke-width="2.5" stroke-linecap="round"/>
+          <circle class="antena-robot" cx="34" cy="6" r="3.5" fill="#38bdf8"/>
+          <path class="chispa-1" d="M19 8L20 11L23 12L20 13L19 16L18 13L15 12L18 11Z" fill="#facc15"/>
+          <path class="chispa-2" d="M58 13L59 16L62 17L59 18L58 21L57 18L54 17L57 16Z" fill="#38bdf8"/>
+          <circle class="chispa-3" cx="50" cy="9" r="2" fill="#facc15"/>
+          <rect x="18" y="15" width="32" height="22" rx="7" fill="#0f5c5e" stroke="#2dd4bf" stroke-width="2.2"/>
+          <circle cx="27" cy="25" r="3" fill="#ffffff"/>
+          <circle cx="41" cy="25" r="3" fill="#ffffff"/>
+          <path d="M28 31Q34 35 40 31" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          <rect x="22" y="39" width="24" height="17" rx="5" fill="#112a46" stroke="#2dd4bf" stroke-width="2"/>
+          <path d="M22 44L13 52" stroke="#2dd4bf" stroke-width="3.2" stroke-linecap="round"/>
+          <g class="brazo-robot-saluda">
+            <path d="M46 43L57 29" stroke="#2dd4bf" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="58" cy="28" r="3.5" fill="#38bdf8"/>
+          </g>
+        </svg>
+        <div class="texto-robot-asistente">
+          <strong>¡Hola! Soy PulsoBot ✨</strong>
+          <span>Elige cualquiera de las 24 opciones</span>
+        </div>
+      </div>
+
+      <div class="cabecera-asistente"><h3>💬 Asistente Pulso Urbano</h3><button type="button" class="btn-cerrar-icono blanco" onclick="alternarAsistenteFlotante(false)">×</button></div>
+      <div id="chat-historial" class="chat-mensajes"><div class="burbuja-msg burbuja-bot">¡Hola! Selecciona una opción para ayudarte o descargar tu PDF.</div></div>
+      <div id="grilla-24-opciones" class="grilla-24-btns"></div>
+    </div>
+    <button type="button" class="btn-lanzar-chat" onclick="alternarAsistenteFlotante()">💬 Asistente (24 opciones)</button>
+  </aside>
+
+  <footer class="pie-pagina"><p><strong>Pulso Urbano</strong> · Proyecto · Instituto Sitio Uno — Caracas, Venezuela.</p></footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
